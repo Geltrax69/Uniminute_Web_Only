@@ -129,6 +129,10 @@ func TestStoreShareLink(t *testing.T) {
 			w.Write([]byte(`[{"name":"Lalit Tech.","tagline":"Electronics","imageUrl":"https://res.cloudinary.com/x/image/upload/v1/a.png"}]`))
 			return
 		}
+		if r.URL.Path == "/api/products" {
+			w.Write([]byte(`[{"id":"item-1","publicId":"abc123","name":"Burger","store":"Lalit Tech."}]`))
+			return
+		}
 		w.Write([]byte(`[]`))
 	}))
 	defer api.Close()
@@ -141,11 +145,22 @@ func TestStoreShareLink(t *testing.T) {
 	if rec := get("/s/lalit-tech"); rec.Code != http.StatusFound || rec.Header().Get("Location") != "/store/Lalit%20Tech." {
 		t.Fatalf("short link: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
+	if rec := get("/s/" + strings.ToUpper(shop.StoreCode("Lalit Tech."))); rec.Header().Get("Location") != "/store/Lalit%20Tech." {
+		t.Fatalf("shop code: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := get("/s/" + shop.ProductCode(backend.Product{PublicID: "abc123"})); rec.Header().Get("Location") != "/p/abc123" {
+		t.Fatalf("product code: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	for path, hidden := range map[string]bool{"/admin": true, "/delivery": true, "/staff-api/admin/items": true, "/stores": false} {
+		if got := get(path).Header().Get("X-Robots-Tag") != ""; got != hidden {
+			t.Errorf("%s hidden from search engines = %v, want %v", path, got, hidden)
+		}
+	}
 	if rec := get("/s/nobody"); rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown short link: %d", rec.Code)
 	}
 	body := get("/store/Lalit%20Tech.").Body.String()
-	for _, want := range []string{`data-link="https://www.uniminute.in/s/lalit-tech"`, `property="og:image" content="https://res.cloudinary.com/x/image/upload/c_pad`} {
+	for _, want := range []string{`data-link="https://uniminute.in/s/` + shop.StoreCode("Lalit Tech.") + `"`, `property="og:image" content="https://res.cloudinary.com/x/image/upload/c_pad`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("store page is missing %s", want)
 		}

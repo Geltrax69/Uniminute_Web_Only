@@ -454,18 +454,26 @@ func (s *Site) handleStores(w http.ResponseWriter, r *http.Request) {
 	renderOK(w, r, pages.StoresPage(d))
 }
 
-// handleStoreShare is the short link printed in QR codes and sent in chats.
-func (s *Site) handleStoreShare(w http.ResponseWriter, r *http.Request) {
+// handleShortLink is the link printed in QR codes and sent in chats.
+func (s *Site) handleShortLink(w http.ResponseWriter, r *http.Request) {
 	shops, err := s.backend.Shops(r.Context(), "")
 	if maintenance(w, r, s.buildPage(r), err) {
 		return
 	}
-	found, ok := shop.StoreBySlug(shops, r.PathValue("slug"))
-	if !ok {
-		s.handleNotFound(w, r)
+	code := strings.ToLower(r.PathValue("code"))
+	if store, ok := shop.StoreByCode(shops, code); ok {
+		http.Redirect(w, r, shop.StorePath(store.Name), http.StatusFound)
 		return
 	}
-	http.Redirect(w, r, shop.StorePath(found.Name), http.StatusFound)
+	products, err := s.backend.Products(r.Context(), "", "", "")
+	if maintenance(w, r, s.buildPage(r), err) {
+		return
+	}
+	if p, ok := shop.ProductByCode(products, code); ok {
+		http.Redirect(w, r, shop.ProductPath(p), http.StatusFound)
+		return
+	}
+	s.handleNotFound(w, r)
 }
 
 func (s *Site) handleStore(w http.ResponseWriter, r *http.Request) {
@@ -518,6 +526,10 @@ func (s *Site) handleProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Title = prod.Name + " — Uniminute"
 	p.Description = prod.Description
+	if p.Description == "" {
+		p.Description = "Order from " + prod.Store + " on Uniminute."
+	}
+	p.Canonical = shop.PublicOrigin + canonical
 	reviews, _ := s.backend.ProductReviews(r.Context(), prod.ID)
 	renderOK(w, r, pages.ProductPage(pages.ProductPageData{
 		Page:       p,

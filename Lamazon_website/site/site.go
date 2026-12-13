@@ -72,7 +72,7 @@ func (s *Site) routes() http.Handler {
 	mux.HandleFunc("GET /c/{name}", s.handleCollectionRedirect)
 	mux.HandleFunc("GET /stores", s.handleStores)
 	mux.HandleFunc("GET /store/{name}", s.handleStore)
-	mux.HandleFunc("GET /s/{slug}", s.handleStoreShare)
+	mux.HandleFunc("GET /s/{code}", s.handleShortLink)
 	mux.HandleFunc("GET /p/{id}", s.handleProduct)
 	mux.HandleFunc("GET /search", s.handleSearch)
 	mux.HandleFunc("GET /cart", s.handleCartPage)

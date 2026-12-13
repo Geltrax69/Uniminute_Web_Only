@@ -28,6 +28,10 @@ func securityHeaders(next http.Handler) http.Handler {
 		}
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
+		// Not listed in robots.txt: that file is public and would be a signpost.
+		if staffPath(r.URL.Path) {
+			h.Set("X-Robots-Tag", "noindex, nofollow")
+		}
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)")
@@ -39,6 +43,16 @@ func securityHeaders(next http.Handler) http.Handler {
 		}
 		protected.ServeHTTP(&secureCookieWriter{ResponseWriter: w, secure: requestIsHTTPS(r)}, r)
 	})
+}
+
+// staffPath is every page and proxy that only admins, riders and sellers use.
+func staffPath(path string) bool {
+	for _, p := range []string{"/admin", "/delivery", "/seller", "/staff-api"} {
+		if path == p || strings.HasPrefix(path, p+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 type secureCookieWriter struct {

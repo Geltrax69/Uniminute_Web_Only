@@ -7,6 +7,7 @@ package pages
 
 import (
 	"lamazon/website/backend"
+	"lamazon/website/shop"
 	"lamazon/website/templates/components/product"
 	"lamazon/website/templates/layouts"
 	"lamazon/website/viewdata"
@@ -20,7 +21,7 @@ type ProductPageData struct {
 }
 
 templ ProductPage(d ProductPageData) {
-	@layouts.Base(d.Page.Title, d.Page.Description, "", withTopBar(d.Page, productBody(d)))
+	@layouts.BaseWithImage(d.Page.Title, d.Page.Description, d.Page.Canonical, shop.PreviewImage(d.Product.ImageURL), withTopBar(d.Page, productBody(d)))
 }
 
 templ productBody(d ProductPageData) {

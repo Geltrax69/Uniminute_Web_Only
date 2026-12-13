@@ -34,6 +34,14 @@ var shareApps = []shareOption{{ID: "whatsapp", Label: "WhatsApp"}, {ID: "instagr
 
 const shareFocus = " focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-strong"
 
+// CopyLink is the whole of sharing a product: its link, no QR card.
+templ CopyLink(link string) {
+	<button type="button" x-data data-link={ link } x-on:click="navigator.clipboard.writeText($el.dataset.link).then(() => lwToast('Link copied', 'success'), () => lwToast('Could not copy the link. Try again.', 'error'))" class={ "inline-flex min-h-touch items-center gap-2 rounded-full bg-strong/[.08] px-5 text-[14px] font-semibold text-strong hover:bg-strong/[.14]" + shareFocus }>
+		@Icon("link", "h-4 w-4")
+		Copy link
+	</button>
+}
+
 templ ShareStore(d ShareStoreData) {
 	<div x-data="shareStore" class="flex flex-wrap gap-2" data-name={ d.Name } data-tagline={ d.Tagline } data-image={ d.ImageURL } data-link={ d.Link }>
 		<button type="button" aria-haspopup="dialog" x-on:click="show()" class={ "inline-flex min-h-touch items-center gap-2 rounded-full bg-strong px-5 text-[14px] font-semibold text-white hover:bg-forest" + shareFocus }>
@@ -155,7 +163,7 @@ templ brandIcon(id string) {
 
 // shareAddress drops the part of a link nobody reads.
 func shareAddress(link string) string {
-	address := strings.TrimPrefix(link, "https://www.")
+	address := strings.TrimPrefix(strings.TrimPrefix(link, "https://"), "www.")
 	if plain, err := url.PathUnescape(address); err == nil {
 		return plain
 	}
