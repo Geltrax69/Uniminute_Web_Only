@@ -8,13 +8,13 @@
 #
 # Usage: ./dev.sh              # Chrome, app talks to localhost
 #        ./dev.sh macos        # any flutter device id
-#        PUBLIC=1 ./dev.sh     # app talks to api.geltrax.engineer
+#        PUBLIC=1 ./dev.sh     # app talks to api.uniminute.in
 set -euo pipefail
 
 DEVICE="${1:-chrome}"
 PORT="${PORT:-8080}"
 LOCAL_API="http://localhost:$PORT"
-PUBLIC_API="${PUBLIC_API:-https://api.geltrax.engineer}"
+PUBLIC_API="${PUBLIC_API:-https://api.uniminute.in}"
 DB_URL="postgres://lamazon:lamazon@localhost:5433/lamazon?sslmode=disable"
 cd "$(dirname "$0")"
 

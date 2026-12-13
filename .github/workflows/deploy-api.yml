@@ -36,7 +36,7 @@ jobs:
       HOST: root@46.62.157.163
       BIN: /var/www/Lamazon/bin/lamazon-api
       SVC: lamazon-api
-      HEALTH: https://api.geltrax.engineer/api/health
+      HEALTH: https://api.uniminute.in/api/health
     steps:
       - uses: actions/checkout@v4
 

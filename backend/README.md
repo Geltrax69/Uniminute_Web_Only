@@ -233,7 +233,7 @@ checkout UI. These checks supplement the existing server-side captured-payment,
 signature, price and stock checks and transactional checkout/payment deduplication.
 The webhook inbox remains an audit inbox, not automatic abandoned-order recovery.
 
-`deploy/api.geltrax.engineer.nginx` adds ingress limits: 10 requests/second per
+`deploy/api.uniminute.in.nginx` adds ingress limits: 10 requests/second per
 connection IP (burst 30) and 100/second for the payment service (burst 100), across
 create, verify, payment-control and checkout routes. These protect the origin;
 Vercel and direct server access still need platform/network capacity controls for

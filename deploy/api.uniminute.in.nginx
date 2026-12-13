@@ -6,7 +6,7 @@ limit_req_zone $server_name zone=uniminute_payment_global:1m rate=100r/s;
 limit_req_zone $server_name zone=uniminute_api_global:1m rate=200r/s;
 
 server {
-    server_name api.geltrax.engineer;
+    server_name api.uniminute.in;
 
     client_max_body_size 64M;
 
@@ -91,8 +91,8 @@ server {
 
     listen [::]:443 ssl;
     listen 443 ssl;
-    ssl_certificate /etc/letsencrypt/live/api.geltrax.engineer/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/api.geltrax.engineer/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/api.uniminute.in/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.uniminute.in/privkey.pem;
     include /etc/letsencrypt/options-ssl-nginx.conf;
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 }
@@ -100,6 +100,6 @@ server {
 server {
     listen 80;
     listen [::]:80;
-    server_name api.geltrax.engineer;
+    server_name api.uniminute.in;
     return 301 https://$host$request_uri;
 }

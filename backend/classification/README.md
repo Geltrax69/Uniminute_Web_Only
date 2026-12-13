@@ -38,7 +38,7 @@ fall back to old category labels during independent frontend/backend rollouts.
 Run a read-only batch audit from `backend/`:
 
 ```sh
-curl -fsS https://api.geltrax.engineer/api/products | go run ./cmd/catalog-audit > catalogue-audit.json
+curl -fsS https://api.uniminute.in/api/products | go run ./cmd/catalog-audit > catalogue-audit.json
 ```
 
 For one shop, use `/api/shops/PURE%20BITES/products` instead. The report includes

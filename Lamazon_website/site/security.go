@@ -11,7 +11,7 @@ func securityHeaders(next http.Handler) http.Handler {
 	crossOrigin := http.NewCrossOriginProtection()
 	// The stateless public storefront proxies to the credentialed payment BFF.
 	// Its original browser Origin remains trusted at that second hop.
-	for _, origin := range []string{"https://www.uniminute.in", "https://uniminute.in", "https://uniminute.vercel.app", "https://api.geltrax.engineer"} {
+	for _, origin := range []string{"https://www.uniminute.in", "https://uniminute.in", "https://uniminute.vercel.app", "https://api.uniminute.in"} {
 		_ = crossOrigin.AddTrustedOrigin(origin)
 	}
 	crossOrigin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

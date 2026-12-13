@@ -16,7 +16,7 @@
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",
-        "cd Lamazon_website && ~/go/bin/templ generate && npm run build && API_BASE=https://api.geltrax.engineer go run ."
+        "cd Lamazon_website && ~/go/bin/templ generate && npm run build && API_BASE=https://api.uniminute.in go run ."
       ],
       "port": 8100,
       "url": "http://localhost:8100"

@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 HOST="${HOST:-root@46.62.157.163}"
 BIN="${BIN:-/var/www/Lamazon/bin/lamazon-api}"
 SVC="${SVC:-lamazon-api}"
-HEALTH="${HEALTH:-https://api.geltrax.engineer/api/health}"
+HEALTH="${HEALTH:-https://api.uniminute.in/api/health}"
 
 # Deploying code that only exists on this laptop is how the server ends up on a
 # commit nobody can find again — the binary is built from the working tree, so a
