@@ -121,3 +121,33 @@ func TestProductPageOpensWithOptionsUnpicked(t *testing.T) {
 		t.Error("page did not open on the starting price")
 	}
 }
+
+// A shared short link opens the shop, and its page carries the link preview.
+func TestStoreShareLink(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/shops" {
+			w.Write([]byte(`[{"name":"Lalit Tech.","tagline":"Electronics","imageUrl":"https://res.cloudinary.com/x/image/upload/v1/a.png"}]`))
+			return
+		}
+		w.Write([]byte(`[]`))
+	}))
+	defer api.Close()
+	h := New(api.URL)
+	get := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		return rec
+	}
+	if rec := get("/s/lalit-tech"); rec.Code != http.StatusFound || rec.Header().Get("Location") != "/store/Lalit%20Tech." {
+		t.Fatalf("short link: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := get("/s/nobody"); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown short link: %d", rec.Code)
+	}
+	body := get("/store/Lalit%20Tech.").Body.String()
+	for _, want := range []string{`data-link="https://www.uniminute.in/s/lalit-tech"`, `property="og:image" content="https://res.cloudinary.com/x/image/upload/c_pad`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("store page is missing %s", want)
+		}
+	}
+}

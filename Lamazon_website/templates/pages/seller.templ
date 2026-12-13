@@ -28,6 +28,7 @@ type SellerDashboardData struct {
 	Store  backend.SellerStore
 	Items  []backend.InventoryItem
 	Orders []backend.Order
+	ShareLink string
 	Pane   string // "orders" | "inventory"; "" follows the shop's state
 }
 
@@ -70,6 +71,9 @@ templ sellerDashboardBody(d SellerDashboardData) {
 					}
 				</div>
 				if d.Store.Approved() {
+					<div class="mt-4">
+						@ui.ShareStore(ui.ShareStoreData{Name: d.Store.Name, Tagline: strings.Join(d.Store.Categories, ", "), ImageURL: d.Store.PhotoURL, Link: d.ShareLink})
+					</div>
  @dailyAvailability(d.Store.ClosedToday,"store")
  }
 				{{ restock := needsRestock(d.Items) }}

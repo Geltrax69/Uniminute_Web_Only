@@ -10,6 +10,11 @@ import (
 )
 
 templ Base(title, description, canonical string, content templ.Component) {
+	@BaseWithImage(title, description, canonical, "", content)
+}
+
+// BaseWithImage adds the picture chat and social apps show beside the link.
+templ BaseWithImage(title, description, canonical, image string, content templ.Component) {
 	<!doctype html>
 	<html lang="en">
 		<head>
@@ -19,6 +24,15 @@ templ Base(title, description, canonical string, content templ.Component) {
 			<meta name="description" content={ description }/>
 			if canonical != "" {
 				<link rel="canonical" href={ canonical }/>
+			}
+			if image != "" {
+				<meta property="og:type" content="website"/>
+				<meta property="og:site_name" content="Uniminute"/>
+				<meta property="og:title" content={ title }/>
+				<meta property="og:description" content={ description }/>
+				<meta property="og:url" content={ canonical }/>
+				<meta property="og:image" content={ image }/>
+				<meta name="twitter:card" content="summary_large_image"/>
 			}
 			<link rel="icon" href="/static/images/logo.png"/>
 			<link rel="preload" href="/static/fonts/InterTight-Variable.ttf" as="font" type="font/ttf" crossorigin/>

@@ -65,10 +65,11 @@ type StorePageData struct {
 	Sections         []StoreSection
 	Query            string
 	SelectedCategory string
+	ShareLink        string
 }
 
 templ StorePage(d StorePageData) {
-	@layouts.Base(d.Page.Title, d.Page.Description, "", withTopBar(d.Page, storeBody(d)))
+	@layouts.BaseWithImage(d.Page.Title, d.Page.Description, d.Page.Canonical, shop.PreviewImage(d.Store.ImageURL), withTopBar(d.Page, storeBody(d)))
 }
 
 templ storeBody(d StorePageData) {
@@ -90,6 +91,9 @@ templ storeBody(d StorePageData) {
 		<div class="mt-2.5 flex flex-wrap gap-2">
 			@infoChip("truck", "Local delivery")
 			@infoChip("wallet", "Online or cash")
+		</div>
+		<div class="mt-4">
+			@ui.ShareStore(ui.ShareStoreData{Name: d.Store.Name, Tagline: d.Store.Tagline, ImageURL: d.Store.ImageURL, Link: d.ShareLink})
 		</div>
 		<div class="mt-10 flex items-baseline gap-2">
 			<h2 id="store-menu-results" x-ref="results" tabindex="-1" class="editorial-heading scroll-mt-6 text-[30px] text-text focus:outline-none lg:scroll-mt-28">{ tpl.When(d.Store.Tab == "Food", "Menu", "Products") }</h2>

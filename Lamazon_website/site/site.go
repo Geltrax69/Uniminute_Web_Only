@@ -20,7 +20,7 @@ import (
 // It renders every page server-side and calls the backend API for all data.
 // The only state this side owns (cart, wishlist, session tokens) is in cookies.
 
-const defaultAPIBase = "https://api.geltrax.engineer"
+const defaultAPIBase = "https://api.uniminute.in"
 
 // APIBase is the backend this site calls: $API_BASE, else production.
 func APIBase() string {
@@ -72,6 +72,7 @@ func (s *Site) routes() http.Handler {
 	mux.HandleFunc("GET /c/{name}", s.handleCollectionRedirect)
 	mux.HandleFunc("GET /stores", s.handleStores)
 	mux.HandleFunc("GET /store/{name}", s.handleStore)
+	mux.HandleFunc("GET /s/{slug}", s.handleStoreShare)
 	mux.HandleFunc("GET /p/{id}", s.handleProduct)
 	mux.HandleFunc("GET /search", s.handleSearch)
 	mux.HandleFunc("GET /cart", s.handleCartPage)

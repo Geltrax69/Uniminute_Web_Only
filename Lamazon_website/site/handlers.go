@@ -454,6 +454,20 @@ func (s *Site) handleStores(w http.ResponseWriter, r *http.Request) {
 	renderOK(w, r, pages.StoresPage(d))
 }
 
+// handleStoreShare is the short link printed in QR codes and sent in chats.
+func (s *Site) handleStoreShare(w http.ResponseWriter, r *http.Request) {
+	shops, err := s.backend.Shops(r.Context(), "")
+	if maintenance(w, r, s.buildPage(r), err) {
+		return
+	}
+	found, ok := shop.StoreBySlug(shops, r.PathValue("slug"))
+	if !ok {
+		s.handleNotFound(w, r)
+		return
+	}
+	http.Redirect(w, r, shop.StorePath(found.Name), http.StatusFound)
+}
+
 func (s *Site) handleStore(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	p := s.buildPage(r)
@@ -470,6 +484,9 @@ func (s *Site) handleStore(w http.ResponseWriter, r *http.Request) {
 			d.Store, found = sh, true
 		}
 	}
+	d.ShareLink = shop.StoreLink(shops, name)
+	d.Page.Canonical = shop.PublicOrigin + shop.StorePath(name)
+	d.Page.Description = "Order from " + name + " on Uniminute. See what's in stock and get it delivered."
 	d.Products, _ = s.backend.ShopProducts(r.Context(), name)
 	if !found && len(d.Products) == 0 {
 		s.handleNotFound(w, r)
@@ -1967,6 +1984,10 @@ func (s *Site) handleSellerDashboard(w http.ResponseWriter, r *http.Request) {
 	d := pages.SellerDashboardData{Page: p, Store: *store, Pane: r.URL.Query().Get("pane")}
 	d.Items, _ = s.backend.SellerItems(ctx, p.AccessToken)
 	d.Orders, _ = s.backend.SellerOrders(ctx, p.AccessToken)
+	if store.Approved() {
+		shops, _ := s.backend.Shops(ctx, "")
+		d.ShareLink = shop.StoreLink(shops, store.Name)
+	}
 	d.Page.Title = "Your store — Uniminute"
 	renderOK(w, r, pages.SellerDashboard(d))
 }

@@ -1452,7 +1452,305 @@ document.addEventListener('alpine:init', () => {
     },
   }));
 
+  // ── share a store ────────────────────────────────────────────────────────
+  // Draws a 1080x1350 card (Instagram's 4:5) with the shop's picture, name and
+  // a QR of its link. Drawn ahead of the tap, because phones only open the
+  // share sheet when the file is ready inside the tap itself.
+  Alpine.data('shareStore', () => ({
+    shape: 'rounded', colour: 'forest', preview: '', file: null, error: '', canShareFile: false, turn: 0, logo: '',
+
+    init() {
+      try { this.logo = localStorage.getItem(this.logoKey) || ''; } catch { /* storage is off */ }
+    },
+    get logoKey() { return `lw_logo:${this.data.name}`; },
+    show() {
+      this.$refs.dialog.showModal();
+      if (!this.file) this.draw();
+    },
+    pick(field, value) {
+      this[field] = value;
+      this.draw();
+    },
+    get data() { return this.$root.dataset; },
+    // The logo stays on this device: shops have a photo on file, not a logo.
+    async setLogo(event) {
+      const picked = event.target.files[0];
+      event.target.value = '';
+      if (!picked) return;
+      const url = URL.createObjectURL(picked);
+      const img = await lwCardImage(url);
+      URL.revokeObjectURL(url);
+      if (!img) { this.error = 'That file is not a picture we can open. Try a PNG or JPG.'; return; }
+      const k = Math.min(1, 480 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      this.logo = c.toDataURL('image/png');
+      try { localStorage.setItem(this.logoKey, this.logo); } catch { /* used for this visit only */ }
+      this.draw();
+    },
+    clearLogo() {
+      this.logo = '';
+      try { localStorage.removeItem(this.logoKey); } catch { /* storage is off */ }
+      this.draw();
+    },
+    get text() { return `Shop from ${this.data.name} on Uniminute`; },
+
+    link(app) {
+      const url = encodeURIComponent(this.data.link), text = encodeURIComponent(this.text);
+      return {
+        whatsapp: `https://wa.me/?text=${text}%0A${url}`,
+        x: `https://twitter.com/intent/tweet?text=${text}&url=${url}`,
+        linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
+        facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
+        telegram: `https://t.me/share/url?url=${url}&text=${text}`,
+      }[app];
+    },
+    async copy(message = 'Shop link copied') {
+      try {
+        await navigator.clipboard.writeText(this.data.link);
+        this.say(message, 'success');
+      } catch {
+        this.say('Could not copy. Press and hold the link to copy it.', 'error');
+      }
+    },
+    // A modal dialog covers the page's toasts, so close it before speaking.
+    say(message, tone) {
+      this.$refs.dialog.close();
+      lwToast(message, tone);
+    },
+    save() {
+      const a = document.createElement('a');
+      a.href = this.preview;
+      a.download = this.file.name;
+      a.click();
+    },
+    download() {
+      this.save();
+      this.say('QR code saved as PNG', 'success');
+    },
+    async shareFile() {
+      try {
+        await navigator.share({ files: [this.file], text: `${this.text}\n${this.data.link}` });
+      } catch (err) {
+        if (err.name !== 'AbortError') this.say('Could not open sharing. Download the PNG instead.', 'error');
+      }
+    },
+    // Instagram has no web share link: hand phones the picture, and give
+    // computers the file plus the link to paste.
+    instagram() {
+      if (this.canShareFile) return this.shareFile();
+      this.save();
+      return this.copy('QR saved and link copied. Upload the picture in Instagram.');
+    },
+
+    async draw() {
+      const turn = ++this.turn;
+      this.error = '';
+      try {
+        const blob = await lwStoreCard({ ...this.data, logo: this.logo, shape: this.shape, colour: this.colour });
+        if (turn !== this.turn) return; // a later choice is already being drawn
+        const slug = this.data.name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'shop';
+        this.file = new File([blob], `${slug}-qr.png`, { type: 'image/png' });
+        this.canShareFile = !!navigator.canShare?.({ files: [this.file] });
+        if (this.preview) URL.revokeObjectURL(this.preview);
+        this.preview = URL.createObjectURL(blob);
+      } catch {
+        if (turn === this.turn) this.error = 'Could not draw the QR code. Close this and try again. The link still works.';
+      }
+    },
+    destroy() { if (this.preview) URL.revokeObjectURL(this.preview); },
+  }));
+
 }); // end alpine:init
+
+// ── QR card drawing ─────────────────────────────────────────────────────
+// Ground and accent. The first three are the campaign presets in DESIGN.md.
+const lwCardColours = {
+  forest: ['#143E32', '#C6EE63'], cacao: ['#4A2418', '#FFB8A3'], ink: ['#16283F', '#BFE0EC'], berry: ['#7A1740', '#FFC2D6'],
+};
+const lwSerif = 'InstrumentSerif, Georgia, serif', lwSans = 'InterTight, system-ui, sans-serif';
+
+// "PURE BITES" is PB. Whole written characters, so Hindi vowels stay attached.
+function lwMonogram(name) {
+  const words = name.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).slice(0, 2);
+  const first = (w) => (Intl.Segmenter ? [...new Intl.Segmenter().segment(w)][0].segment : [...w][0]);
+  return words.map(first).join('').toUpperCase() || 'U';
+}
+let lwQRLibrary;
+function lwLoadQR() {
+  return lwQRLibrary ||= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = '/static/js/qrcode.js';
+    s.onload = () => resolve(window.qrcode);
+    s.onerror = () => { lwQRLibrary = null; s.remove(); reject(new Error('QR library')); };
+    document.head.append(s);
+  });
+}
+
+// A shop picture that will not load costs the card its picture, never the QR.
+function lwCardImage(src, transform) {
+  if (!src) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    const timer = setTimeout(() => resolve(null), 8000);
+    if (/^https?:/.test(src)) img.crossOrigin = 'anonymous'; // or the canvas refuses to export
+    img.onload = () => { clearTimeout(timer); resolve(img); };
+    img.onerror = () => { clearTimeout(timer); resolve(null); };
+    img.src = transform ? src.replace('/image/upload/', `/image/upload/${transform}/`) : src;
+  });
+}
+
+function lwQRModule(ctx, shape, x, y, s) {
+  ctx.beginPath();
+  if (shape === 'dots') {
+    ctx.arc(x + s / 2, y + s / 2, s * 0.5, 0, Math.PI * 2);
+  } else if (shape === 'hearts') {
+    x -= s * 0.03; s *= 1.06; // a heart fills less of its square
+    ctx.moveTo(x + s / 2, y + s);
+    ctx.bezierCurveTo(x - s * 0.35, y + s * 0.45, x + s * 0.1, y - s * 0.25, x + s / 2, y + s * 0.2);
+    ctx.bezierCurveTo(x + s * 0.9, y - s * 0.25, x + s * 1.35, y + s * 0.45, x + s / 2, y + s);
+  } else if (shape === 'leaf') {
+    ctx.roundRect(x, y, s, s, [s * 0.5, 0, s * 0.5, 0]);
+  } else {
+    ctx.roundRect(x + s * 0.03, y + s * 0.03, s * 0.94, s * 0.94, s * 0.3);
+  }
+  ctx.fill();
+}
+
+// The card: the shop on a deep ground, its QR on an ivory sheet below.
+async function lwStoreCard({ name, tagline, image, link, logo, shape, colour }) {
+  const [makeQR, photo, mark] = await Promise.all([
+    lwLoadQR(),
+    lwCardImage(image, 'c_limit,w_1000,h_1000,f_auto,q_auto:best'),
+    lwCardImage(logo),
+    document.fonts.load(`400 90px ${lwSerif}`).catch(() => {}),
+    document.fonts.load(`600 34px ${lwSans}`).catch(() => {}),
+  ]);
+  const [ink, accent] = lwCardColours[colour];
+  const ivory = '#FFFDF8', W = 1080, H = 1350, edge = 72, sheet = 400;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  const box = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+  const disc = (cx, cy, r) => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); };
+  // Letters centred on what is drawn, not on the font's line box.
+  const monogram = (cx, cy, r) => {
+    const text = lwMonogram(name);
+    let size = r * 1.25;
+    ctx.textAlign = 'center';
+    for (ctx.font = `400 ${size}px ${lwSerif}`; ctx.measureText(text).width > r * 1.3; ctx.font = `400 ${size}px ${lwSerif}`) size *= 0.94;
+    const m = ctx.measureText(text);
+    ctx.fillText(text, cx, cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  };
+
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, 0, W, H);
+
+  // The photo keeps its own proportions: never cropped, stretched or filled in.
+  let textX = edge;
+  if (photo) {
+    const k = Math.min(430 / photo.width, 272 / photo.height), w = photo.width * k, h = photo.height * k;
+    ctx.save();
+    box(edge, (sheet - h) / 2, w, h, 28);
+    ctx.clip();
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.drawImage(photo, edge, (sheet - h) / 2, w, h);
+    ctx.restore();
+    textX += w + 48;
+  }
+
+  // Name: the largest size whose words fit the space left, in three lines or fewer.
+  const room = W - edge - textX;
+  const fit = (text, font, max, min, lines, leading, height) => {
+    for (let size = max; ; size -= 2) {
+      ctx.font = font(size);
+      const out = [];
+      for (const word of text.trim().split(/\s+/)) {
+        const joined = out.length ? `${out[out.length - 1]} ${word}` : word;
+        if (out.length && ctx.measureText(joined).width <= room) out[out.length - 1] = joined;
+        else out.push(word);
+      }
+      const ok = out.length <= lines && out.length * size * leading <= height && out.every((l) => ctx.measureText(l).width <= room);
+      if (!ok && size > min) continue;
+      const kept = out.slice(0, lines).map((l, i) => {
+        if (ctx.measureText(l).width <= room && !(i === lines - 1 && out.length > lines)) return l;
+        const chars = [...l];
+        while (chars.length && ctx.measureText(`${chars.join('')}…`).width > room) chars.pop();
+        return `${chars.join('').trimEnd()}…`;
+      });
+      return { size, lines: kept, height: kept.length * size * leading };
+    }
+  };
+  const title = fit(name, (px) => `400 ${px}px ${lwSerif}`, 116, 52, 3, 0.98, 236);
+  const sub = tagline ? fit(tagline, (px) => `500 ${px}px ${lwSans}`, 32, 28, 1, 1.2, 40) : null;
+  let y = (sheet - title.height - (sub ? 56 : 0)) / 2;
+  ctx.textAlign = 'left';
+  ctx.font = `400 ${title.size}px ${lwSerif}`;
+  ctx.fillStyle = ivory;
+  for (const l of title.lines) { ctx.fillText(l, textX, y + title.size * 0.79); y += title.size * 0.98; }
+  if (sub) {
+    ctx.font = `500 ${sub.size}px ${lwSans}`;
+    ctx.fillStyle = accent;
+    ctx.fillText(sub.lines[0], textX + 3, y + 44);
+  }
+
+  ctx.fillStyle = ivory;
+  box(0, sheet, W, H - sheet, [72, 72, 0, 0]);
+  ctx.fill();
+
+  // Highest error correction, so the logo in the middle costs nothing.
+  const qr = makeQR(0, 'H');
+  qr.addData(link);
+  qr.make();
+  const n = qr.getModuleCount(), s = Math.floor(704 / n), span = s * n;
+  const x0 = Math.round((W - span) / 2), y0 = Math.round(sheet + 58 + (704 - span) / 2);
+  const c0 = W / 2, c1 = y0 + span / 2, seal = span * 0.118, gap = seal + s * 0.75;
+  const inEye = (r, c) => (r < 7 && (c < 7 || c >= n - 7)) || (r >= n - 7 && c < 7);
+  // The fourth, smaller marker: scanners square the picture up by it, so it is
+  // drawn solid like the corners instead of in hearts or dots.
+  const at = n - 9, inMark = (r, c) => n > 21 && r >= at && r < at + 5 && c >= at && c < at + 5;
+  const inSeal = (r, c) => {
+    const dx = Math.abs(x0 + (c + 0.5) * s - c0), dy = Math.abs(y0 + (r + 0.5) * s - c1);
+    return mark ? Math.max(dx, dy) < gap : Math.hypot(dx, dy) < gap + s * 0.3;
+  };
+  ctx.fillStyle = ink;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    if (qr.isDark(r, c) && !inEye(r, c) && !inMark(r, c) && !inSeal(r, c)) lwQRModule(ctx, shape, x0 + c * s, y0 + r * s, s);
+  }
+  const ring = (r, c, size, round) => {
+    const x = x0 + c * s, top = y0 + r * s;
+    ctx.fillStyle = ink; box(x, top, size * s, size * s, round * s); ctx.fill();
+    ctx.fillStyle = ivory; box(x + s, top + s, (size - 2) * s, (size - 2) * s, (round - 0.8) * s); ctx.fill();
+    ctx.fillStyle = ink; box(x + 2 * s, top + 2 * s, (size - 4) * s, (size - 4) * s, Math.max(0.3, round - 1.4) * s); ctx.fill();
+  };
+  ring(0, 0, 7, 2.3); ring(0, n - 7, 7, 2.3); ring(n - 7, 0, 7, 2.3);
+  if (n > 21) ring(at, at, 5, 1.5);
+
+  if (mark) {
+    ctx.save();
+    box(c0 - seal, c1 - seal, seal * 2, seal * 2, seal * 0.4);
+    ctx.clip();
+    ctx.fillStyle = '#fff'; ctx.fill();
+    const k = Math.min((seal * 2) / mark.width, (seal * 2) / mark.height);
+    ctx.drawImage(mark, c0 - (mark.width * k) / 2, c1 - (mark.height * k) / 2, mark.width * k, mark.height * k);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = ink; disc(c0, c1, seal);
+    ctx.fillStyle = accent; monogram(c0, c1, seal);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = ink;
+  ctx.font = `400 60px ${lwSerif}`;
+  ctx.fillText('Scan to shop on Uniminute', W / 2, 1248);
+  const address = decodeURI(link).replace(/^https:\/\/(www\.)?/, '');
+  let size = 30;
+  for (ctx.font = `500 ${size}px ${lwSans}`; size > 18 && ctx.measureText(address).width > W - edge * 2; ctx.font = `500 ${size}px ${lwSans}`) size -= 1;
+  ctx.fillText(address, W / 2, 1300);
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('canvas'))), 'image/png'));
+}
 
 // ── Seller API helpers ──────────────────────────────────────────────────
 // The seller pages call the backend's own /api/seller routes through the
